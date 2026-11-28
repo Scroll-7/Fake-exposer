@@ -14,6 +14,7 @@ It combines frontier LLMs (Groq LLaMA 4 vision, Google Gemini), three local Pyth
 - [Architecture](#architecture)
 - [Tech stack](#tech-stack)
 - [Quick start](#quick-start)
+- [Deploy to Render](#deploy-to-render)
 - [Configuration](#configuration)
 - [API reference](#api-reference)
 - [Project structure](#project-structure)
@@ -211,6 +212,24 @@ npm run download-models
 
 ---
 
+## Deploy to Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Scroll-7/Fake-exposer)
+
+Or use the direct link: <https://render.com/deploy?repo=https://github.com/Scroll-7/Fake-exposer>
+
+The included `render.yaml` blueprint deploys the Express server and serves the bundled UI from the same origin. Render prompts for `GROQ_API_KEY` and `GEMINI_API_KEYS` during setup, and generates `API_AUTH_TOKEN` for you.
+
+1. Open the deploy link and sign in to Render (connect your GitHub account if asked).
+2. Review the service, enter your API keys, then click **Deploy Blueprint**.
+3. Wait for the build to finish. Your live URL is the `*.onrender.com` address shown on the service page.
+4. Open that URL, go to the Render service's **Environment** tab, copy the generated `API_AUTH_TOKEN` value, and paste it into the **API token** field on the site. It is saved in your browser's local storage and sent with every `/api/*` request.
+5. Every push to `main` redeploys automatically.
+
+> The three optional Python ML services (`:8000`, `:8001`, `:8002`) are not part of this single-service Render deploy. The app detects their absence and degrades gracefully; text and image analysis still work through Groq/Gemini and the local rules. The free plan also sleeps after inactivity, so the first request after a pause may take a few seconds.
+
+---
+
 ## Configuration
 
 All configuration is environment-based (see `.env.example`):
@@ -231,7 +250,7 @@ Keys use **failover-only rotation**: the app keeps using the active key until it
 
 Without `GROQ_API_KEY` the server still boots and serves the UI, but analysis endpoints return a descriptive error instead of crashing.
 
-When `API_AUTH_TOKEN` is set, every `/api/*` request must send it as `Authorization: Bearer <token>` or `X-API-Key: <token>`. Same-origin browser requests from the bundled UI are always allowed; cross-origin requests are rejected unless the origin is listed in `CORS_ORIGINS`.
+When `API_AUTH_TOKEN` is set, every `/api/*` request must send it as `Authorization: Bearer <token>` or `X-API-Key: <token>` — including same-origin requests from the bundled UI (paste it into the site's **API token** field). Requests with an explicit cross-origin `Origin` header are rejected unless that origin is listed in `CORS_ORIGINS`.
 
 > **Deploying publicly?** Set `NODE_ENV=production` **and** `API_AUTH_TOKEN` — the server refuses to boot in production without a token, so an open API can't be exposed by accident. Put it behind a reverse proxy with `TRUST_PROXY=1` so rate limits see the real client IP.
 
