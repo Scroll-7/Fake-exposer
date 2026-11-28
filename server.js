@@ -8,7 +8,7 @@ import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import multer from 'multer';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { exec } from 'child_process';
 
 import { analyzeContent, analyzeImage } from './services/groq.js';
@@ -470,10 +470,14 @@ function startServer(port) {
 // Python ML services (face_api.py, image_api.py, python_api.py) are NOT auto-spawned.
 // Run them manually if needed: python face_api.py, etc.
 
-// Only start when run directly (not imported as a module)
-// Decode URL-encoded path (e.g., %20 for spaces on Windows) before comparing
-const decodedPath = decodeURIComponent(import.meta.url);
-const isMainModule = process.argv[1] && (decodedPath === `file:///${process.argv[1].replace(/\\/g, '/')}` || !process.argv[1]);
+// Only start when run directly (not imported as a module).
+// pathToFileURL handles both Windows (C:\...) and POSIX (/opt/render/...)
+// paths, including spaces and other URL-encoded characters.
+export function isEntrypoint(argv1, moduleUrl) {
+    return Boolean(argv1 && moduleUrl === pathToFileURL(argv1).href);
+}
+
+const isMainModule = isEntrypoint(process.argv[1], import.meta.url);
 if (isMainModule || process.env.START_SERVER === '1') {
     startServer(PORT);
 }
