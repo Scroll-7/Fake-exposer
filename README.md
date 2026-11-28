@@ -218,7 +218,7 @@ npm run download-models
 
 Or use the direct link: <https://render.com/deploy?repo=https://github.com/Scroll-7/Fake-exposer>
 
-The included `render.yaml` blueprint deploys the Express server and serves the bundled UI from the same origin. Render prompts for `GROQ_API_KEY` and `GEMINI_API_KEYS` during setup, and generates `API_AUTH_TOKEN` for you.
+The included `render.yaml` blueprint deploys the Express server and serves the bundled UI from the same origin. It uses a dedicated `/health` endpoint, binds explicitly to `0.0.0.0`, and pins Node through `engines`. Render prompts for `GROQ_API_KEY` and `GEMINI_API_KEYS` during setup, and generates `API_AUTH_TOKEN` for you.
 
 1. Open the deploy link and sign in to Render (connect your GitHub account if asked).
 2. Review the service, enter your API keys, then click **Deploy Blueprint**.
@@ -480,7 +480,7 @@ All thresholds live as plain arrays in `services/heuristics.js` — no magic num
 - Rate limited. The system already falls back across 3 models and then Gemini; a 429 across all of them degrades the result rather than failing.
 
 **Port 3001 already in use**
-- Change `PORT` in `.env`, or the server will terminate the conflicting process automatically on Windows.
+- Change `PORT` in `.env`. On Windows the server frees the conflicting process automatically; on Linux/macOS it retries without touching other processes.
 
 **`npm test` fails to start the server**
 - Tests bind to port `0` (a random free port) and skip `.env` loading — they should never conflict with a running instance.

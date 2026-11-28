@@ -46,6 +46,14 @@ after(async () => {
 
 describe('Server API Endpoints', () => {
 
+    it('GET /health returns a fast 200 without auth', async () => {
+        skipIfOffline();
+        const res = await fetch(`${BASE}/health`);
+        assert.equal(res.status, 200);
+        const data = await res.json();
+        assert.equal(data.ok, true);
+    });
+
     it('serves the frontend HTML', async () => {
         skipIfOffline();
         const res = await fetch(`${BASE}/`);

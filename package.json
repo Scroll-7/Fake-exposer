@@ -4,6 +4,9 @@
   "description": "AI-powered fake news detector",
   "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=18 <25"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",

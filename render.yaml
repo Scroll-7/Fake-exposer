@@ -9,11 +9,15 @@ services:
     branch: main
     buildCommand: npm ci
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /health
     autoDeployTrigger: commit
     envVars:
       - key: NODE_ENV
         value: production
+      # Belt-and-braces: force the server to listen even if a wrapper changes
+      # process.argv[1] away from server.js.
+      - key: START_SERVER
+        value: "1"
       # Render terminates TLS before traffic reaches Express. Trust one proxy
       # hop so express-rate-limit keys on the real client IP.
       - key: TRUST_PROXY

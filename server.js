@@ -40,6 +40,11 @@ if (!process.env.GROQ_API_KEY) {
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Lightweight readiness probe. Registered before the HTTPS redirect and all
+// other middleware so platform health checks never depend on static assets,
+// auth, CORS, or proxy headers.
+app.get('/health', (_req, res) => res.status(200).json({ ok: true }));
+
 // Behind a reverse proxy / load balancer, express-rate-limit must trust the
 // proxy or every client shares the proxy's IP and one user's traffic throttles
 // everyone. Off by default; enable with TRUST_PROXY (e.g. `1` for one hop, or
@@ -113,7 +118,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' })); // Prevent huge payload DoS
 app.use(hpp()); // Prevent HTTP Parameter Pollution attacks
 app.use(morgan('short')); // Minimal request logging
-app.use(express.static('public', { maxAge: '7d' })); // Cache static assets 7 days
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' })); // Cache static assets 7 days
 
 // --- Rate Limiting ---
 // Protect against bot spam and API cost drain by limiting IPs to 60 requests per hour.
@@ -445,22 +450,29 @@ function startServer(port) {
         logger.error('Refusing to start: set API_AUTH_TOKEN before running in production.');
         process.exit(1);
     }
-    const server = app.listen(port, () => {
+    // Bind explicitly to IPv4: Render (and many container platforms) do not
+    // route to a listener bound only to IPv6 `::`.
+    const server = app.listen(port, '0.0.0.0', () => {
         const actualPort = server.address().port;
-        logger.info(`Server running on http://localhost:${actualPort}`);
+        logger.info(`Server running on http://0.0.0.0:${actualPort}`);
     });
 
-    server.on('error', async (err) => {
+    server.on('error', (err) => {
         if (err.code === 'EADDRINUSE') {
-            logger.warn(`Port ${port} is busy. Killing the old process and retrying...`);
-            const portNum = parseInt(port, 10);
-            if (portNum > 0 && portNum <= 65535) {
-                exec(`for /f "tokens=5" %a in ('netstat -aon ^| findstr :${portNum} ^| findstr LISTENING') do taskkill /F /PID %a`, { shell: 'cmd.exe' }, () => {
-                    setTimeout(() => startServer(port), 1500);
-                });
-            } else {
-                setTimeout(() => startServer(port), 3000);
+            logger.warn(`Port ${port} is busy. Retrying...`);
+            // Windows dev convenience: free the port before retrying.
+            // On POSIX (Render/Linux) leave the conflicting process alone and
+            // let the platform supervisor decide; never invoke cmd.exe.
+            if (process.platform === 'win32') {
+                const portNum = parseInt(port, 10);
+                if (portNum > 0 && portNum <= 65535) {
+                    exec(`for /f "tokens=5" %a in ('netstat -aon ^| findstr :${portNum} ^| findstr LISTENING') do taskkill /F /PID %a`, { shell: 'cmd.exe' }, () => {
+                        setTimeout(() => startServer(port), 1500);
+                    });
+                    return;
+                }
             }
+            setTimeout(() => startServer(port), 3000);
         } else {
             logger.error('Server error:', err);
         }
